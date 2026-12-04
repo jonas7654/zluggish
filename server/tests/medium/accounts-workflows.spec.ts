@@ -105,6 +105,30 @@ await test('empty game app directs the operator to web setup and cannot register
   assert.equal(await responseStatus(client.request('/api/profiles/me')), 200);
 });
 
+await test('Mac launcher registration URL with login=true opens the rider picker', async (t) => {
+  const f = runtimeFixture(t);
+  await f.accounts.create('Alex Rider', 'first');
+  const client = browser(f.app);
+  const path =
+    '/launcher/realms/zwift/protocol/openid-connect/registrations?redirect_uri=http%3A%2F%2Fzwift%2F&login=true&client_id=Game_Launcher&response_type=code';
+  const response = await client.request(path);
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('Location'), '/login/');
+
+  const picker = await client.request('/login/');
+  assert.equal(picker.status, 200);
+  assert.match(await picker.text(), /Alex Rider/);
+  assert.equal(await responseStatus(client.request(path, { method: 'POST' })), 403);
+
+  for (const registration of [
+    '/launcher/realms/zwift/protocol/openid-connect/registrations?login=false',
+    '/auth/realms/zwift/protocol/openid-connect/registrations?login=true',
+    '/auth/realms/zwift/tokens/registrations?login=true',
+  ]) {
+    assert.equal(await responseStatus(client.request(registration)), 403);
+  }
+});
+
 await test('choosing a rider asks for the password unless this computer remembers it', async (t) => {
   const f = runtimeFixture(t);
   const rider = await f.accounts.create('Alex Rider', 'first');

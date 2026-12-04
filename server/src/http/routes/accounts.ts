@@ -206,7 +206,7 @@ export function accountRoutes(app: Hono<RuntimeEnv>, runtime: Runtime) {
   });
 
   app.get('/', (c) => gameRedirect(c, '/login/'));
-  // Only an administrator creates users, in the web app. Every old registration path says so.
+  // Only an administrator creates users, in the web app.
   app.on(
     ['GET', 'POST'],
     [
@@ -217,6 +217,16 @@ export function accountRoutes(app: Hono<RuntimeEnv>, runtime: Runtime) {
       '/auth/realms/zwift/tokens/registrations',
     ],
     (c) => {
+      if (
+        c.req.method === 'GET' &&
+        c.req.path === '/launcher/realms/zwift/protocol/openid-connect/registrations' &&
+        c.req.query('login') === 'true'
+      ) {
+        sessions.transition(c.get('browser'), { type: 'clear-selection' });
+
+        return c.redirect('/login/');
+      }
+
       c.status(403);
 
       return runtime.effects.runPromise(
